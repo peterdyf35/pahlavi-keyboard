@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نمونهٔ اولیه — صفحه‌کلید فارسی میانه</title>
+<style>
+@font-face{font-family:Mehraban;src:url(data:font/woff2;base64,/*FONT_B64*/) format("woff2")}
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f6f4ef;color:#1c1a17}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px}.note{color:#5a554c;font-size:14px;line-height:1.9}
+#chat{display:flex;flex-direction:column;gap:10px;margin:16px 0;min-height:180px}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px;background:#fff;border:1px solid #e3ddd0}
+.msg.me{align-self:flex-start;background:#e8f0e9}
+.msg .pahlavi{font-family:Mehraban;font-size:34px;direction:rtl;text-align:right;line-height:1.6}
+.msg .translit{direction:ltr;text-align:left;color:#6b655a;font-size:13px;border-top:1px dashed #ddd6c6;margin-top:6px;padding-top:4px}
+#preview{background:#fff;border:1px solid #e3ddd0;border-radius:14px;padding:12px;min-height:96px}
+#preview .pahlavi{font-family:Mehraban;font-size:40px;direction:rtl;text-align:right;min-height:56px}
+#preview .translit{direction:ltr;text-align:left;color:#6b655a}
+#kb{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:12px}
+.key{background:#fff;border:1px solid #d8d0bf;border-radius:12px;padding:8px 4px;cursor:pointer;text-align:center}
+.key:active{background:#efe9da}
+.key .glyph{font-family:Mehraban;font-size:30px;line-height:1.3}
+.key .opts{direction:ltr;color:#6b655a;font-size:12px}
+#chooser{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}
+#chooser button{font-size:18px;padding:8px 18px;border-radius:10px;border:1px solid #b9ae94;background:#fff8e6;cursor:pointer}
+.row{display:flex;gap:8px;margin-top:12px}
+.row button{flex:1;padding:12px;border-radius:12px;border:1px solid #b9ae94;background:#fff;cursor:pointer;font-size:15px}
+.row button.primary{background:#2e5e3a;color:#fff;border-color:#2e5e3a}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid #d8d0bf;direction:ltr;text-align:left;margin-top:12px;font-size:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>صفحه‌کلید فارسی میانه — نمونهٔ اولیه</h1>
+<p class="note">کلیدها شکل پهلوی‌اند ولی مقدار ذخیره‌شده همیشه <b>آوانویسی</b> است. نشانه‌های چندحرفی (مثل دندان = d/g/y) بعد از لمس، انتخاب حرف می‌خواهند. مدل فعلاً echo است: همان متن را برمی‌گرداند. زیر هر پیام آوانویسی نمایش داده می‌شود.</p>
+<div id="chat"></div>
+<div id="preview"><div class="pahlavi" id="pv"></div><div class="translit" id="pt"></div></div>
+<div id="chooser"></div>
+<div id="kb"></div>
+<input id="physical" placeholder="یا آوانویسی را تایپ کن: drwd ʾwd šʾh">
+<div class="row">
+<button id="space">فاصله</button>
+<button id="back">⌫ حذف</button>
+<button id="send" class="primary">ارسال</button>
+</div>
+</main>
+<script>
+/*CORE_JS*/
+let text = "";
+const pv = document.getElementById("pv"), pt = document.getElementById("pt");
+const chooser = document.getElementById("chooser");
+function refresh(){ pv.textContent = renderPahlavi(text); pt.textContent = text; }
+function insert(t){ text += t; chooser.style.display = "none"; refresh(); }
+const kb = document.getElementById("kb");
+for (const sign of SIGNS) {
+  const b = document.createElement("button"); b.className = "key";
+  b.innerHTML = `<div class="glyph">${String.fromCodePoint(...sign.cp)}</div><div class="opts">${sign.translit.join(" / ")}</div>`;
+  b.onclick = () => {
+    if (sign.translit.length === 1) return insert(sign.translit[0]);
+    chooser.innerHTML = "";
+    for (const t of sign.translit) {
+      const c = document.createElement("button"); c.textContent = t;
+      c.onclick = () => insert(t); chooser.appendChild(c);
+    }
+    chooser.style.display = "flex";
+  };
+  kb.appendChild(b);
+}
+document.getElementById("space").onclick = () => insert(" ");
+document.getElementById("back").onclick = () => { text = [...text].slice(0, -1).join(""); refresh(); };
+document.getElementById("physical").oninput = e => { text = e.target.value; refresh(); };
+function addMsg(translit, me){
+  const d = document.createElement("div"); d.className = "msg" + (me ? " me" : "");
+  d.innerHTML = `<div class="pahlavi"></div><div class="translit"></div>`;
+  d.querySelector(".pahlavi").textContent = renderPahlavi(translit);
+  d.querySelector(".translit").textContent = translit;
+  document.getElementById("chat").appendChild(d);
+}
+document.getElementById("send").onclick = () => {
+  const t = text.trim(); if (!t) return;
+  addMsg(t, true);
+  setTimeout(() => addMsg(echoModel(t), false), 300);
+  text = ""; document.getElementById("physical").value = ""; refresh();
+};
+refresh();
+</script>
+</body>
+</html>
