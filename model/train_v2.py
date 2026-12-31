@@ -17,7 +17,7 @@ def clean_tokens(t):
     return [w for w in toks if w and re.search(r"[a-zāēīōūšžčǰʾ]", w)]
 
 def split_sents(text):
-    for sent in re.split(r"[.!?؟:]", text):
+    for sent in re.split(r"\.:\.|[.!?؟:]", text):
         toks = clean_tokens(sent)
         if len(toks) >= 3:
             yield toks
@@ -38,7 +38,7 @@ def titus():
         t = re.sub(r"TITUS.*?Sentence:\s*\d+", " . ", t)
         for toks in split_sents(t):
             good = [w for w in toks if w == w.lower() and VOWEL.search(w)]
-            if len(good) >= 3 and len(good) / len(toks) > 0.7:
+            if len(good) >= 3 and len(good) / len(toks) > 0.5:
                 yield [w for w in toks if w == w.lower()]
 
 def openampd():
@@ -53,8 +53,15 @@ def openampd():
                 text = " ".join(div.itertext())
                 yield from split_sents(text)
 
+def skz():
+    import csv
+    for r in csv.DictReader(open("/tmp/skz.tsv"), delimiter="\t"):
+        t = r.get("Middle Persian transčription", "")
+        if t.strip():
+            yield from split_sents(t.replace("≺", "").replace("≻", ""))
+
 sources = {}
-for name, gen in [("parsig", parsig), ("titus", titus), ("openampd", openampd)]:
+for name, gen in [("parsig", parsig), ("titus", titus), ("openampd", openampd), ("skz", skz)]:
     sents = list(gen())
     sources[name] = sents
     print(name, "sentences", len(sents), "tokens", sum(len(s) for s in sents))
@@ -95,7 +102,7 @@ def top(counter, k=6, min_c=3):
     return {ctx: sorted(v, key=lambda x: -x[1])[:k] for ctx, v in out.items()}
 
 model = {
-    "source": "Pārsīg Database (parsigdatabase.com) + TITUS (titus.uni-frankfurt.de) + OpenAMPD (UC Berkeley); attribution to each source",
+    "source": "Pārsīg Database (parsigdatabase.com) + TITUS (titus.uni-frankfurt.de) + OpenAMPD (UC Berkeley) + ŠKZ inscription (github.com/farnoosh-shamsian/SKZ, CC BY-SA 4.0); attribution to each source",
     "sentences_by_source": {k: len(v) for k, v in sources.items()},
     "sentences": len(sents), "vocab": V, "heldout_perplexity": round(ppl, 2),
     "tri": top(tri), "bi": top(bi),
