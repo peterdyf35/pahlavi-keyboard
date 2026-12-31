@@ -52,3 +52,32 @@ export function toSigns(translit) {
 export function echoModel(translit) {
   return translit;
 }
+
+// ترانویسی (با مصوت) -> اسکلت همخوانی برای رندر پهلوی (تقریب نمایشی)
+export function renderTranscription(t) {
+  const skeleton = t.replace(/[aāeēiīoōuū]/g, "").replace(/č/g, "c").replace(/ǰ/g, "j").replace(/ž/g, "z").replace(/-/g, "");
+  return renderPahlavi(skeleton);
+}
+
+// تولید پاسخ از مدل trigram جاسازی‌شده (MODEL در صفحه تعریف می‌شود)
+export function generateReply(model, userText, rng = Math.random) {
+  const words = userText.trim().split(/\s+/).filter(Boolean);
+  let seq = ["<s>", "<s>"];
+  // بذر از آخرین واژه‌های کاربر اگر در مدل باشند
+  for (const w of words.slice(-2)) if (model.bi[w] || model.tri["<s> " + w]) seq.push(w);
+  if (seq.length === 2) seq.push("ud");
+  const pick = (cands) => {
+    const total = cands.reduce((n, c) => n + c[1], 0);
+    let r = rng() * total;
+    for (const [w, c] of cands) { r -= c; if (r <= 0) return w; }
+    return cands[cands.length - 1][0];
+  };
+  for (let i = 0; i < 16; i++) {
+    const a = seq[seq.length - 2], b = seq[seq.length - 1];
+    const cands = model.tri[a + " " + b] || model.bi[b] || model.uni;
+    const w = pick(cands);
+    if (w === "</s>") break;
+    seq.push(w);
+  }
+  return seq.slice(2).join(" ");
+}

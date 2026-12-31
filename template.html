@@ -33,7 +33,7 @@ input{width:100%;padding:12px;border-radius:12px;border:1px solid #d8d0bf;direct
 <body>
 <main>
 <h1>صفحه‌کلید فارسی میانه — نمونهٔ اولیه</h1>
-<p class="note">کلیدها شکل پهلوی‌اند ولی مقدار ذخیره‌شده همیشه <b>آوانویسی</b> است. نشانه‌های چندحرفی (مثل دندان = d/g/y) بعد از لمس، انتخاب حرف می‌خواهند. مدل فعلاً echo است: همان متن را برمی‌گرداند. زیر هر پیام آوانویسی نمایش داده می‌شود.</p>
+<p class="note">کلیدها شکل پهلوی‌اند ولی مقدار ذخیره‌شده همیشه <b>آوانویسی</b> است. نشانه‌های چندحرفی (مثل دندان = d/g/y) بعد از لمس، انتخاب حرف می‌خواهند. مدل trigram روی دادهٔ Pārsīg آموزش دیده و پاسخ تولید می‌کند. زیر هر پیام آوانویسی نمایش داده می‌شود.</p>
 <div id="chat"></div>
 <div id="preview"><div class="pahlavi" id="pv"></div><div class="translit" id="pt"></div></div>
 <div id="chooser"></div>
@@ -47,6 +47,7 @@ input{width:100%;padding:12px;border-radius:12px;border:1px solid #d8d0bf;direct
 </main>
 <script>
 /*CORE_JS*/
+const MODEL = /*MODEL_JSON*/;
 let text = "";
 const pv = document.getElementById("pv"), pt = document.getElementById("pt");
 const chooser = document.getElementById("chooser");
@@ -73,14 +74,14 @@ document.getElementById("physical").oninput = e => { text = e.target.value; refr
 function addMsg(translit, me){
   const d = document.createElement("div"); d.className = "msg" + (me ? " me" : "");
   d.innerHTML = `<div class="pahlavi"></div><div class="translit"></div>`;
-  d.querySelector(".pahlavi").textContent = renderPahlavi(translit);
+  d.querySelector(".pahlavi").textContent = /[aāeēiīoōuū]/.test(translit) ? renderTranscription(translit) : renderPahlavi(translit);
   d.querySelector(".translit").textContent = translit;
   document.getElementById("chat").appendChild(d);
 }
 document.getElementById("send").onclick = () => {
   const t = text.trim(); if (!t) return;
   addMsg(t, true);
-  setTimeout(() => addMsg(echoModel(t), false), 300);
+  setTimeout(() => addMsg(generateReply(MODEL, t), false), 300);
   text = ""; document.getElementById("physical").value = ""; refresh();
 };
 refresh();
