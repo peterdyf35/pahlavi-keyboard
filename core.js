@@ -81,3 +81,57 @@ export function generateReply(model, userText, rng = Math.random) {
   }
   return seq.slice(2).join(" ");
 }
+
+// --- لغت‌نامه و کاوشگر کورپوس (۲۰۲۷-۰۱-۰۲) ---
+// LEXICON.entries: [form, freq, skeleton, [parsig, titus, openampd]] مرتب بر اساس بسامد
+// LEXICON.examples: form -> جمله‌های Pārsīg (با ذکر منبع در meta)
+export function skeletonOf(form) {
+  return form.replace(/[aāeēiīoōuū]/g, "").replace(/č/g, "c").replace(/ǰ/g, "j").replace(/ž/g, "z").replace(/-/g, "");
+}
+
+// جست‌وجوی لغت‌نامه: پیشوند ترانویسی، یا اسکلت همخوانی (مثل yzdn)، یا زیررشته
+export function searchLexicon(lexicon, query, limit = 30) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const scored = [];
+  for (const e of lexicon.entries) {
+    const [form, freq, skel] = e;
+    let score = -1;
+    if (form === q) score = 100;
+    else if (form.startsWith(q)) score = 80;
+    else if (skel === q) score = 70;
+    else if (skel.startsWith(q)) score = 50;
+    else if (form.includes(q)) score = 30;
+    if (score >= 0) scored.push([score, freq, e]);
+  }
+  scored.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  return scored.slice(0, limit).map((s) => s[2]);
+}
+
+// پیشنهاد واژه هنگام تایپ: تکمیل پیشوند از لغت‌نامه، یا پیش‌بینی واژهٔ بعد از مدل
+export function suggestWords(lexicon, model, text, limit = 6) {
+  const endsSpace = /\s$/.test(text) || text === "";
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!endsSpace && words.length) {
+    const prefix = words[words.length - 1].toLowerCase();
+    return searchLexicon(lexicon, prefix, limit)
+      .filter((e) => e[0] !== prefix)
+      .map((e) => e[0]);
+  }
+  if (words.length && model) {
+    const a = words[words.length - 2] || "<s>", b = words[words.length - 1];
+    const cands = model.tri[a + " " + b] || model.bi[b] || [];
+    return cands.map((c) => c[0]).filter((w) => w !== "</s>").slice(0, limit);
+  }
+  return [];
+}
+
+// concordance/KWIC: جمله‌های مثال یک صورت، با جداسازی بافت چپ/واژه/راست
+export function kwic(lexicon, form) {
+  return (lexicon.examples[form] || []).map((sent) => {
+    const toks = sent.split(/\s+/);
+    const i = toks.indexOf(form);
+    if (i < 0) return { left: sent, word: "", right: "" };
+    return { left: toks.slice(0, i).join(" "), word: form, right: toks.slice(i + 1).join(" ") };
+  });
+}

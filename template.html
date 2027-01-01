@@ -27,6 +27,17 @@ h1{font-size:20px}.note{color:#5a554c;font-size:14px;line-height:1.9}
 .row{display:flex;gap:8px;margin-top:12px}
 .row button{flex:1;padding:12px;border-radius:12px;border:1px solid #b9ae94;background:#fff;cursor:pointer;font-size:15px}
 .row button.primary{background:#2e5e3a;color:#fff;border-color:#2e5e3a}
+#suggest{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;min-height:38px}
+#suggest button{padding:8px 14px;border-radius:999px;border:1px solid #b9ae94;background:#fff;cursor:pointer;font-size:15px;direction:ltr}
+#suggest button .ph{font-family:Mehraban;font-size:20px;margin-inline-start:6px}
+h2{font-size:17px;margin-top:28px}
+.entry{background:#fff;border:1px solid #e3ddd0;border-radius:12px;padding:10px 14px;margin-top:8px;cursor:pointer}
+.entry .head{display:flex;justify-content:space-between;align-items:baseline}
+.entry .form{direction:ltr;font-size:18px;font-weight:600}
+.entry .ph{font-family:Mehraban;font-size:30px}
+.entry .meta{color:#6b655a;font-size:13px;direction:ltr;text-align:left}
+.kwic{direction:ltr;text-align:left;font-size:14px;line-height:1.9;border-top:1px dashed #ddd6c6;margin-top:6px;padding-top:6px;color:#44403a}
+.kwic b{background:#fff3c4;padding:0 3px;border-radius:4px}
 input{width:100%;padding:12px;border-radius:12px;border:1px solid #d8d0bf;direction:ltr;text-align:left;margin-top:12px;font-size:16px}
 </style>
 </head>
@@ -36,6 +47,7 @@ input{width:100%;padding:12px;border-radius:12px;border:1px solid #d8d0bf;direct
 <p class="note">کلیدها شکل پهلوی‌اند ولی مقدار ذخیره‌شده همیشه <b>آوانویسی</b> است. نشانه‌های چندحرفی (مثل دندان = d/g/y) بعد از لمس، انتخاب حرف می‌خواهند. مدل trigram روی دادهٔ Pārsīg آموزش دیده و پاسخ تولید می‌کند. زیر هر پیام آوانویسی نمایش داده می‌شود.</p>
 <div id="chat"></div>
 <div id="preview"><div class="pahlavi" id="pv"></div><div class="translit" id="pt"></div></div>
+<div id="suggest"></div>
 <div id="chooser"></div>
 <div id="kb"></div>
 <input id="physical" placeholder="یا آوانویسی را تایپ کن: drwd ʾwd šʾh">
@@ -44,14 +56,20 @@ input{width:100%;padding:12px;border-radius:12px;border:1px solid #d8d0bf;direct
 <button id="back">⌫ حذف</button>
 <button id="send" class="primary">ارسال</button>
 </div>
+<h2>لغت‌نامه و کاوشگر کورپوس</h2>
+<p class="note" id="lexstats"></p>
+<input id="lexq" placeholder="جست‌وجو: yazdān یا اسکلت همخوانی yzdn یا پیشوند šah…">
+<div id="lexresults"></div>
+<p class="note">منبع: Pārsīg Database با ذکر منبع؛ بسامدهای TITUS و OpenAMPD تجمیعی‌اند و متن خامشان بازنشر نشده. روی هر مدخل بزن تا مثال‌های متنی (KWIC) بیاید؛ دکمهٔ «+» صورت را به متن اضافه می‌کند.</p>
 </main>
 <script>
 /*CORE_JS*/
 const MODEL = /*MODEL_JSON*/;
+const LEXICON = /*LEXICON_JSON*/;
 let text = "";
 const pv = document.getElementById("pv"), pt = document.getElementById("pt");
 const chooser = document.getElementById("chooser");
-function refresh(){ pv.textContent = renderPahlavi(text); pt.textContent = text; }
+let refresh = function(){ pv.textContent = renderPahlavi(text); pt.textContent = text; };
 function insert(t){ text += t; chooser.style.display = "none"; refresh(); }
 const kb = document.getElementById("kb");
 for (const sign of SIGNS) {
@@ -83,6 +101,61 @@ document.getElementById("send").onclick = () => {
   addMsg(t, true);
   setTimeout(() => addMsg(generateReply(MODEL, t), false), 300);
   text = ""; document.getElementById("physical").value = ""; refresh();
+};
+const suggestEl = document.getElementById("suggest");
+function renderSuggest(){
+  suggestEl.innerHTML = "";
+  for (const w of suggestWords(LEXICON, MODEL, text)) {
+    const b = document.createElement("button");
+    b.innerHTML = `<span></span><span class="ph"></span>`;
+    b.children[0].textContent = w;
+    b.children[1].textContent = renderTranscription(w);
+    b.onclick = () => {
+      const parts = text.split(/(\s+)/);
+      if (/\s$/.test(text) || text === "") text += w + " ";
+      else { parts[parts.length-1] = w; text = parts.join("") + " "; }
+      document.getElementById("physical").value = text;
+      refresh();
+    };
+    suggestEl.appendChild(b);
+  }
+}
+const _refresh = refresh;
+refresh = function(){ _refresh(); renderSuggest(); };
+const m = LEXICON.meta;
+document.getElementById("lexstats").textContent =
+  `لغت‌نامه: ${m.forms_total.toLocaleString("fa-IR")} صورت واژه از ${m.tokens_counted.toLocaleString("fa-IR")} توکن شمرده‌شده ` +
+  `(Pārsīg: ${m.sources.parsig.sentences.toLocaleString("fa-IR")} جمله، TITUS: ${m.sources.titus.sentences.toLocaleString("fa-IR")}، OpenAMPD: ${m.sources.openampd.sentences.toLocaleString("fa-IR")})؛ ` +
+  `${m.passages.toLocaleString("fa-IR")} بند Pārsīg با ترجمهٔ فارسی در دیتابیس پروژه (db/pahlavi.db).`;
+document.getElementById("lexq").oninput = e => {
+  const box = document.getElementById("lexresults");
+  box.innerHTML = "";
+  for (const [form, freq, skel, src] of searchLexicon(LEXICON, e.target.value)) {
+    const d = document.createElement("div"); d.className = "entry";
+    d.innerHTML = `<div class="head"><span class="form"></span><span class="ph"></span></div>
+      <div class="meta"></div><div class="examples"></div>`;
+    d.querySelector(".form").textContent = form;
+    d.querySelector(".ph").textContent = renderTranscription(form);
+    d.querySelector(".meta").textContent =
+      `freq ${freq} · skeleton ${skel} · Pārsīg ${src[0]} / TITUS ${src[1]} / OpenAMPD ${src[2]}`;
+    const add = document.createElement("button"); add.textContent = "+ افزودن به متن";
+    add.onclick = ev => { ev.stopPropagation(); text += (text && !/\s$/.test(text) ? " " : "") + form + " ";
+      document.getElementById("physical").value = text; refresh(); window.scrollTo({top:0,behavior:"smooth"}); };
+    d.querySelector(".meta").after(add);
+    d.onclick = () => {
+      const ex = d.querySelector(".examples");
+      if (ex.innerHTML) { ex.innerHTML = ""; return; }
+      const lines = kwic(LEXICON, form);
+      ex.innerHTML = lines.length ? "" : `<div class="kwic">مثال Pārsīg برای این صورت در نسخهٔ وب نیست.</div>`;
+      for (const l of lines) {
+        const div = document.createElement("div"); div.className = "kwic";
+        div.append(l.left + " ");
+        const b = document.createElement("b"); b.textContent = l.word; div.append(b, " " + l.right);
+        ex.appendChild(div);
+      }
+    };
+    box.appendChild(d);
+  }
 };
 refresh();
 </script>
